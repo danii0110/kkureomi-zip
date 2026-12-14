@@ -1,0 +1,38 @@
+#!/bin/sh
+# 공개 레포 보호용. 한 번 올라간 값은 지워도 Git 히스토리에 남는다.
+#
+# 주의 1) husky 래퍼가 set -e 로 실행하므로 `[ -n "$X" ] && cmd` 를 쓰면
+#        조건이 거짓일 때 그 자리에서 조용히 종료된다. 반드시 if 블록으로 쓴다.
+# 주의 2) grep -q 는 입력이 비었을 때 BSD/GNU 동작이 갈린다. 결과를 변수에 담아 판정한다.
+
+STAGED=$(git diff --cached --name-only)
+ADDED=$(git diff --cached -U0 -- . ':(exclude).env.example' | grep -E '^\+' | grep -vE '^\+\+\+' || true)
+
+# 1) .env 파일 자체 (.env.example 만 허용)
+BAD_ENV=$(printf '%s\n' "$STAGED" | grep -E '(^|/)\.env' | grep -vE '(^|/)\.env\.example$' || true)
+if [ -n "$BAD_ENV" ]; then
+  echo "🚫 커밋 중단: .env 파일은 커밋하지 않습니다. (.env.example 만 허용)"
+  printf '%s\n' "$BAD_ENV" | sed 's/^/   /'
+  exit 1
+fi
+
+# 2) 접속 문자열 · API 키 · 사내 도메인
+SECRET='postgres(ql)?://[^:/[:space:]]+:[^@[:space:]]+@|ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|juvis\.co\.kr|juvisdiet\.atlassian\.net'
+BAD_SECRET=$(printf '%s\n' "$ADDED" | grep -nE "$SECRET" | head -5 || true)
+if [ -n "$BAD_SECRET" ]; then
+  echo "🚫 커밋 중단: 접속 문자열 · API 키 · 사내 도메인으로 보이는 값이 있습니다."
+  printf '%s\n' "$BAD_SECRET" | sed 's/^/   /'
+  echo "   하드코딩 대신 .env 로 분리하세요."
+  exit 1
+fi
+
+# 3) NEXT_PUBLIC_ 에 비밀값
+BAD_PUBLIC=$(printf '%s\n' "$ADDED" | grep -nE 'NEXT_PUBLIC_[A-Za-z_]*(KEY|SECRET|TOKEN|PASSWORD)' | head -5 || true)
+if [ -n "$BAD_PUBLIC" ]; then
+  echo "🚫 커밋 중단: NEXT_PUBLIC_ 값은 브라우저 번들에 그대로 들어갑니다."
+  printf '%s\n' "$BAD_PUBLIC" | sed 's/^/   /'
+  echo "   키·비밀번호는 접두 없이 서버에서만 읽으세요."
+  exit 1
+fi
+
+npx lint-staged
