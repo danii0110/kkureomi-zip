@@ -1,7 +1,11 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
+// 꾸러미집 — 1단계 스키마
+//
+// 설계 근거는 설계 문서 참고. 핵심만 적으면:
+//  - 측정 축(Metric)을 컬럼이 아니라 행으로 둔다. 축이 1개든 5개든 스키마를 안 건드린다.
+//  - 축이 없는 목표도 "전체" 한 행을 만든다. 0행을 허용하면 점수를 읽는 코드가 두 갈래로 갈라진다.
+//  - 성적 체계(점수형/등급형/합불형)를 구분하지 않는다. 값은 언제나 숫자 하나로 저장하고
+//    방향은 higherIsBetter, 표시는 unit 이 맡는다. 분기를 안 만드는 쪽이 통일보다 낫다.
+//  - 날짜만 필요한 값은 Date, 시각이 필요한 값은 Timestamptz. 타임존 없는 벽시계로 두지 않는다.
 
 generator client {
   provider = "prisma-client"
@@ -10,4 +14,97 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+enum GoalStatus {
+  ACTIVE
+  ACHIEVED
+  DROPPED
+}
+
+enum CheckpointType {
+  MOCK // 모의
+  REAL // 실전
+}
+
+/// 내가 준비 중인 목표 하나. 대상의 정의와 지금 목표와 전제 조건이 한 행에 들어간다.
+/// 다시 도전해도 행을 새로 만들지 않고 targetDate 와 targetValue 만 덮어쓴다.
+/// 그래야 Checkpoint 가 계속 같은 Goal 에 쌓여 추이가 한 줄로 이어진다.
+model Goal {
+  id   Int    @id @default(autoincrement())
+  name String @unique
+
+  /// 총점 만점. 만점 개념이 없는 목표는 null
+  maxValue Int?
+
+  // 지금 목표 (다시 도전하면 덮어씀)
+  targetDate  DateTime?  @db.Date
+  targetValue Int?
+  /// 숫자로 표현 안 되는 목표. "필기 합격" 등
+  targetNote  String?
+  status      GoalStatus @default(ACTIVE)
+
+  // 계획 생성의 입력값
+  /// 내가 할 범위. "해커스 RC 1~10장, Part 5·6 집중"
+  scope      String?
+  /// 보유 교재, 인강, 장비
+  resources  String?
+  /// 수치로 안 드러나는 사정. "Part 7에서 늘 시간이 모자람"
+  experience String?
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  metrics     Metric[]
+  checkpoints Checkpoint[]
+}
+
+/// 측정 축. 토익이면 LC, RC 두 행. 축이 없는 목표는 "전체" 한 행.
+model Metric {
+  id     Int    @id @default(autoincrement())
+  goalId Int
+  name   String
+
+  /// "점" | "kg" | "%". 숫자 뒤에 붙일 뿐이고 분기를 만들지 않는다
+  unit     String?
+  maxValue Int?
+
+  /// 체중과 등급은 낮을수록 좋다. 추이 그래프의 방향이 이걸로 갈린다
+  higherIsBetter Boolean @default(true)
+  sortOrder      Int
+
+  goal   Goal          @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  values MetricValue[]
+
+  @@unique([goalId, name])
+}
+
+/// 측정 한 번. 등록할 때 입력한 최근 점수도 여기 MOCK 한 건으로 들어간다.
+/// 총점 컬럼은 두지 않는다. MetricValue 의 합이라 저장하면 틀어질 위험만 생긴다.
+model Checkpoint {
+  id      Int            @id @default(autoincrement())
+  goalId  Int
+  type    CheckpointType
+  takenAt DateTime       @db.Date
+  /// 자유 메모. "시간 모자라서 마지막 10문제 찍음"
+  note    String?
+
+  goal   Goal          @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  values MetricValue[]
+
+  @@index([goalId, takenAt])
+}
+
+/// 그 측정의 축별 값. 토익 한 번 = 두 행(LC, RC).
+model MetricValue {
+  id           Int @id @default(autoincrement())
+  checkpointId Int
+  metricId     Int
+  value        Int
+
+  checkpoint Checkpoint @relation(fields: [checkpointId], references: [id], onDelete: Cascade)
+  /// 기록이 남아 있는 축은 지우지 못하게 막는다. 지워지면 과거 측정값이 조용히 사라진다
+  metric     Metric     @relation(fields: [metricId], references: [id], onDelete: Restrict)
+
+  @@unique([checkpointId, metricId])
 }

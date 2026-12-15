@@ -7,8 +7,14 @@ export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
+    seed: "tsx prisma/seed.ts",
   },
   datasource: {
-    url: process.env["DATABASE_URL"],
+    // 이 url 은 CLI(마이그레이션, studio, seed)만 쓴다.
+    // 앱 런타임은 src/lib/db/client.ts 가 DATABASE_URL 을 직접 읽으므로 서로 간섭하지 않는다.
+    //
+    // Neon pooler 는 마이그레이션이 쓰는 세션 기능(어드바이저리 락 등)을 보장하지 않아
+    // CLI 쪽만 직결 주소로 돌린다. DIRECT_URL 이 없으면 pooled 로 떨어진다.
+    url: process.env["DIRECT_URL"] ?? process.env["DATABASE_URL"],
   },
 });
