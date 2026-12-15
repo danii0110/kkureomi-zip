@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getActiveGoal, updateGoalSettings } from "@/lib/db/goal";
+import { getActiveGoal, renameGoal, updateGoalSettings } from "@/lib/db/goal";
+import { addMetric, deleteMetric, updateMetric } from "@/lib/db/metric";
 import { createCheckpoint, deleteCheckpoint } from "@/lib/db/checkpoint";
 
 export type SaveState = { error?: string; ok?: boolean };
@@ -44,6 +45,13 @@ export async function saveGoalSettings(
       return { error: `목표 점수가 만점(${goal.maxValue})보다 큽니다.` };
     }
     targetValue = n;
+  }
+
+  // 이름은 유니크라 따로 처리한다
+  const name = textOrNull(formData.get("name"));
+  if (name && name !== goal.name) {
+    const r = await renameGoal(goal.id, name);
+    if (!r.ok) return { error: r.reason };
   }
 
   await updateGoalSettings(goal.id, {
@@ -120,4 +128,103 @@ export async function removeCheckpoint(formData: FormData): Promise<void> {
   await deleteCheckpoint(goal.id, id);
   revalidatePath("/");
   revalidatePath("/record");
+}
+
+/* ───────────────── 측정 축 ───────────────── */
+
+function metricFields(
+  formData: FormData,
+  prefix = "",
+): { data: import("@/lib/db/metric").MetricInput } | { error: string } {
+  const name = textOrNull(formData.get(`${prefix}name`));
+  if (!name) return { error: "축 이름을 적어주세요." };
+
+  const rawMax = textOrNull(formData.get(`${prefix}maxValue`));
+  let maxValue: number | null = null;
+  if (rawMax) {
+    const n = Number(rawMax);
+    if (!Number.isInteger(n) || n <= 0) {
+      return { error: "만점은 1 이상의 정수여야 합니다." };
+    }
+    maxValue = n;
+  }
+
+  return {
+    data: {
+      name,
+      unit: textOrNull(formData.get(`${prefix}unit`)),
+      maxValue,
+      // 체크박스는 풀면 아예 전송되지 않는다. 값이 있을 때만 true 다.
+      // 체중이나 등급처럼 낮을수록 좋은 축이 있다
+      higherIsBetter: formData.get(`${prefix}higherIsBetter`) === "true",
+    },
+  };
+}
+
+export async function createMetric(
+  _prev: SaveState,
+  formData: FormData,
+): Promise<SaveState> {
+  const goal = await getActiveGoal();
+  if (!goal) return { error: "목표를 찾지 못했습니다." };
+
+  const parsed = metricFields(formData);
+  if ("error" in parsed) return { error: parsed.error };
+
+  if (goal.metrics.some((m) => m.name === parsed.data.name)) {
+    return { error: "같은 이름의 축이 이미 있습니다." };
+  }
+
+  await addMetric(goal.id, parsed.data);
+  revalidatePath("/");
+  revalidatePath("/record");
+  return { ok: true };
+}
+
+export async function saveMetric(
+  _prev: SaveState,
+  formData: FormData,
+): Promise<SaveState> {
+  const goal = await getActiveGoal();
+  if (!goal) return { error: "목표를 찾지 못했습니다." };
+
+  const id = Number(formData.get("id"));
+  if (!Number.isInteger(id)) return { error: "축이 올바르지 않습니다." };
+
+  const parsed = metricFields(formData);
+  if ("error" in parsed) return { error: parsed.error };
+
+  if (goal.metrics.some((m) => m.name === parsed.data.name && m.id !== id)) {
+    return { error: "같은 이름의 축이 이미 있습니다." };
+  }
+
+  await updateMetric(goal.id, id, parsed.data);
+  revalidatePath("/");
+  revalidatePath("/record");
+  return { ok: true };
+}
+
+export async function removeMetric(
+  _prev: SaveState,
+  formData: FormData,
+): Promise<SaveState> {
+  const goal = await getActiveGoal();
+  if (!goal) return { error: "목표를 찾지 못했습니다." };
+
+  const id = Number(formData.get("id"));
+  if (!Number.isInteger(id)) return { error: "축이 올바르지 않습니다." };
+
+  const r = await deleteMetric(goal.id, id);
+  if (!r.ok) {
+    return {
+      error:
+        "used" in r
+          ? `기록 ${r.used}건이 이 축을 쓰고 있어 지울 수 없습니다. 기록을 먼저 지우세요.`
+          : "지우지 못했습니다.",
+    };
+  }
+
+  revalidatePath("/");
+  revalidatePath("/record");
+  return { ok: true };
 }

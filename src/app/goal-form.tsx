@@ -5,6 +5,7 @@ import { saveGoalSettings, type SaveState } from "./actions";
 
 type Props = {
   defaults: {
+    name: string;
     targetDate: string;
     targetValue: string;
     scope: string;
@@ -29,6 +30,19 @@ export function GoalForm({ defaults, maxValue }: Props) {
 
   return (
     <form action={action} className="space-y-5">
+      <div>
+        <label className={label} htmlFor="name">
+          시험 이름
+        </label>
+        <input
+          className={field}
+          id="name"
+          name="name"
+          defaultValue={defaults.name}
+          required
+        />
+      </div>
+
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
           <label className={label} htmlFor="targetDate">

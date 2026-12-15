@@ -12,6 +12,7 @@ import { GoalForm } from "./goal-form";
 import { TodayList, type TaskRow } from "./today-list";
 import { MonthCalendar } from "./month-calendar";
 import { MaterialList } from "./material-list";
+import { MetricList } from "./metric-list";
 import { listMaterials } from "@/lib/db/material";
 
 // Next 16 의 Cache Components 에서는 페이지가 기본적으로 정적이다.
@@ -89,7 +90,10 @@ async function GoalView() {
       </h1>
 
       <section className="mb-10 grid gap-px overflow-hidden rounded-lg border border-neutral-200 bg-neutral-200 sm:grid-cols-3 dark:border-neutral-800 dark:bg-neutral-800">
-        <Tile label="남은 날짜">
+        <Tile
+          label="남은 날짜"
+          sub={goal.targetDate ? toDateOnlyISO(goal.targetDate) : undefined}
+        >
           {dday === null ? (
             <span className="text-neutral-400">시험일 미정</span>
           ) : (
@@ -116,19 +120,11 @@ async function GoalView() {
         </Tile>
       </section>
 
-      <p className="mb-12 text-sm text-neutral-500">
-        {goal.targetDate
-          ? `시험일 ${toDateOnlyISO(goal.targetDate)}`
-          : "시험일을 정하면 남은 날짜가 표시됩니다"}
-        {goal.metrics.length > 0 && (
-          <>
-            {" · 측정 축 "}
-            {goal.metrics
-              .map((m) => `${m.name}${m.maxValue ? ` ${m.maxValue}` : ""}`)
-              .join(", ")}
-          </>
-        )}
-      </p>
+      {!goal.targetDate && (
+        <p className="mb-12 text-sm text-neutral-500">
+          시험일을 정하면 남은 날짜가 표시됩니다.
+        </p>
+      )}
 
       <section className="mb-12 grid gap-10 sm:grid-cols-[minmax(0,260px)_1fr]">
         <div>
@@ -176,6 +172,15 @@ async function GoalView() {
       </section>
 
       <section className="mb-12">
+        <h2 className="mb-1 text-lg font-semibold">측정 축</h2>
+        <p className="mb-4 text-sm text-neutral-500">
+          점수를 나눠 기록할 영역입니다. 기록이 남아 있는 축은 지워지지
+          않습니다.
+        </p>
+        <MetricList metrics={goal.metrics} />
+      </section>
+
+      <section className="mb-12">
         <h2 className="mb-1 text-lg font-semibold">교재</h2>
         <p className="mb-4 text-sm text-neutral-500">
           주 목표를 만들 때 여기서 고릅니다. 그래야 할 일에 무엇을 보고 하는지가
@@ -193,6 +198,7 @@ async function GoalView() {
         <GoalForm
           maxValue={goal.maxValue}
           defaults={{
+            name: goal.name,
             targetDate: goal.targetDate ? toDateOnlyISO(goal.targetDate) : "",
             targetValue: goal.targetValue?.toString() ?? "",
             scope: goal.scope ?? "",
@@ -215,15 +221,20 @@ function Score({ value }: { value: number }) {
 
 function Tile({
   label,
+  sub,
   children,
 }: {
   label: string;
+  sub?: string;
   children: React.ReactNode;
 }) {
   return (
     <div className="bg-white px-5 py-4 dark:bg-neutral-950">
       <p className="mb-1 text-xs text-neutral-500">{label}</p>
       <p className="text-2xl font-semibold tabular-nums">{children}</p>
+      {sub && (
+        <p className="mt-0.5 text-xs text-neutral-400 tabular-nums">{sub}</p>
+      )}
     </div>
   );
 }

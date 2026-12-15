@@ -32,3 +32,14 @@ export async function getLatestCheckpoint(goalId: number) {
     include: { values: { include: { metric: true } } },
   });
 }
+
+/** 시험 이름. 유니크라 같은 이름이 이미 있으면 실패한다 */
+export async function renameGoal(id: number, name: string) {
+  const dup = await prisma.goal.findFirst({
+    where: { name, NOT: { id } },
+    select: { id: true },
+  });
+  if (dup) return { ok: false as const, reason: "같은 이름이 이미 있습니다." };
+  await prisma.goal.update({ where: { id }, data: { name } });
+  return { ok: true as const };
+}
