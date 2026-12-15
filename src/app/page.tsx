@@ -1,8 +1,18 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { getActiveGoal, getLatestCheckpoint } from "@/lib/db/goal";
-import { daysUntil, formatDday, toDateOnlyISO } from "@/lib/date";
+import { getHomeTasks, getTasksInRange, getWeekProgress } from "@/lib/db/task";
+import {
+  daysUntil,
+  formatDday,
+  toDateOnlyISO,
+  toLocalISODate,
+} from "@/lib/date";
 import { GoalForm } from "./goal-form";
+import { TodayList, type TaskRow } from "./today-list";
+import { MonthCalendar } from "./month-calendar";
+import { MaterialList } from "./material-list";
+import { listMaterials } from "@/lib/db/material";
 
 // Next 16 의 Cache Components 에서는 페이지가 기본적으로 정적이다.
 // DB 를 읽는 부분은 Suspense 안에 두어야 요청 시점에 실행된다.
@@ -35,6 +45,36 @@ async function GoalView() {
 
   const latest = await getLatestCheckpoint(goal.id);
   const dday = goal.targetDate ? daysUntil(goal.targetDate) : null;
+
+  const today = toLocalISODate(new Date());
+  const [y, m] = today.split("-").map(Number);
+  const monthFrom = `${y}-${String(m).padStart(2, "0")}-01`;
+  const monthTo = toDateOnlyISO(new Date(Date.UTC(y, m, 0)));
+
+  const materials = await listMaterials(goal.id);
+  const home = await getHomeTasks(goal.id, today);
+  const monthTasks = await getTasksInRange(goal.id, monthFrom, monthTo);
+
+  // 이번 주는 일요일 시작
+  const todayDow = new Date(`${today}T00:00:00Z`).getUTCDay();
+  const weekFrom = toDateOnlyISO(
+    new Date(Date.parse(`${today}T00:00:00Z`) - todayDow * 86_400_000),
+  );
+  const weekTo = toDateOnlyISO(
+    new Date(Date.parse(`${weekFrom}T00:00:00Z`) + 6 * 86_400_000),
+  );
+  const progress = await getWeekProgress(goal.id, weekFrom, weekTo);
+
+  const toRow = (t: (typeof home.todays)[number]): TaskRow => ({
+    id: t.id,
+    date: toDateOnlyISO(t.date),
+    title: t.title,
+    status: t.status,
+    targetCount: t.targetCount,
+    doneCount: t.doneCount,
+  });
+  const todayRows: TaskRow[] = home.todays.map(toRow);
+  const lateRows: TaskRow[] = home.late.map(toRow);
 
   // 현재 실력은 저장하지 않는다. 언제나 가장 최근 측정에서 읽는다.
   const currentTotal =
@@ -90,6 +130,38 @@ async function GoalView() {
         )}
       </p>
 
+      <section className="mb-12 grid gap-10 sm:grid-cols-[minmax(0,260px)_1fr]">
+        <div>
+          <h2 className="mb-4 text-lg font-semibold">
+            {m}월
+            {progress && (
+              <span className="ml-2 text-sm font-normal text-neutral-500 tabular-nums">
+                이번 주 {Math.round(progress.ratio * 100)}%
+              </span>
+            )}
+          </h2>
+          <MonthCalendar
+            tasks={monthTasks.map((t) => ({
+              date: toDateOnlyISO(t.date),
+              status: t.status,
+            }))}
+            todayISO={today}
+            examISO={goal.targetDate ? toDateOnlyISO(goal.targetDate) : null}
+          />
+        </div>
+
+        <div>
+          <h2 className="mb-4 text-lg font-semibold">할 일</h2>
+          <TodayList todays={todayRows} late={lateRows} today={today} />
+          <Link
+            href="/plan"
+            className="mt-4 inline-block text-sm text-neutral-500 underline transition hover:text-neutral-900 dark:hover:text-neutral-200"
+          >
+            계획 보기
+          </Link>
+        </div>
+      </section>
+
       <section className="mb-12">
         <h2 className="mb-1 text-lg font-semibold">측정 기록</h2>
         <p className="mb-4 text-sm text-neutral-500">
@@ -101,6 +173,15 @@ async function GoalView() {
         >
           기록 보기 및 입력
         </Link>
+      </section>
+
+      <section className="mb-12">
+        <h2 className="mb-1 text-lg font-semibold">교재</h2>
+        <p className="mb-4 text-sm text-neutral-500">
+          주 목표를 만들 때 여기서 고릅니다. 그래야 할 일에 무엇을 보고 하는지가
+          붙습니다.
+        </p>
+        <MaterialList materials={materials} />
       </section>
 
       <section>
@@ -115,7 +196,6 @@ async function GoalView() {
             targetDate: goal.targetDate ? toDateOnlyISO(goal.targetDate) : "",
             targetValue: goal.targetValue?.toString() ?? "",
             scope: goal.scope ?? "",
-            resources: goal.resources ?? "",
             experience: goal.experience ?? "",
           }}
         />

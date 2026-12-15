@@ -50,7 +50,6 @@ export async function saveGoalSettings(
     targetDate,
     targetValue,
     scope: textOrNull(formData.get("scope")),
-    resources: textOrNull(formData.get("resources")),
     experience: textOrNull(formData.get("experience")),
   });
 

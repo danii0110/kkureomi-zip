@@ -17,7 +17,6 @@ export type GoalSettings = {
   targetDate: Date | null;
   targetValue: number | null;
   scope: string | null;
-  resources: string | null;
   experience: string | null;
 };
 

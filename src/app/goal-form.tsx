@@ -8,7 +8,6 @@ type Props = {
     targetDate: string;
     targetValue: string;
     scope: string;
-    resources: string;
     experience: string;
   };
   maxValue: number | null;
@@ -72,22 +71,12 @@ export function GoalForm({ defaults, maxValue }: Props) {
           id="scope"
           name="scope"
           defaultValue={defaults.scope}
-          placeholder="해커스 RC 1~10장, Part 5·6 집중"
+          placeholder="Part 5·6 집중, LC는 Part 3만"
         />
-        <p className={hint}>계획을 짤 때 이 범위 안에서 할 일을 만듭니다.</p>
-      </div>
-
-      <div>
-        <label className={label} htmlFor="resources">
-          보유 교재
-        </label>
-        <input
-          className={field}
-          id="resources"
-          name="resources"
-          defaultValue={defaults.resources}
-          placeholder="해커스 RC, 인강 1개"
-        />
+        <p className={hint}>
+          교재가 아니라 <strong>어디에 집중할지</strong>를 적습니다. 교재는 아래
+          목록에서 따로 관리합니다.
+        </p>
       </div>
 
       <div>

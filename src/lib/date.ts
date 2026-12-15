@@ -31,3 +31,13 @@ export function formatDday(days: number): string {
   if (days === 0) return "D-DAY";
   return days > 0 ? `D-${days}` : `D+${-days}`;
 }
+
+/** UTC 기준으로 n일 더한다. @db.Date 값은 UTC 자정이라 이쪽으로 움직여야 안 밀린다 */
+export function addDays(d: Date, n: number): Date {
+  return new Date(d.getTime() + n * 86_400_000);
+}
+
+/** "YYYY-MM-DD" → UTC 자정 Date. @db.Date 에 넣을 값 */
+export function fromISODate(iso: string): Date {
+  return new Date(`${iso}T00:00:00Z`);
+}
