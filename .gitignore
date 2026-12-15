@@ -51,3 +51,6 @@ next-env.d.ts
 
 # next dev 가 자동 생성 (재생성 가능)
 /AGENTS.md
+
+# QA 스크린샷
+/artifacts
