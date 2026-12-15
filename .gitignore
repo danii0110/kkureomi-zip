@@ -48,3 +48,6 @@ next-env.d.ts
 /.windsurf
 /skills-lock.json
 /.claude/skills
+
+# next dev 가 자동 생성 (재생성 가능)
+/AGENTS.md
