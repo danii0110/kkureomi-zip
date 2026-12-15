@@ -92,7 +92,7 @@ export function GoalForm({ defaults, maxValue }: Props) {
 
       <div>
         <label className={label} htmlFor="experience">
-          점수로 안 드러나는 사정
+          계획에 참고할 점
         </label>
         <textarea
           className={field}
@@ -100,8 +100,11 @@ export function GoalForm({ defaults, maxValue }: Props) {
           name="experience"
           rows={3}
           defaultValue={defaults.experience}
-          placeholder="Part 7에서 늘 시간이 모자람"
+          placeholder="Part 7에서 늘 시간이 모자람&#10;작년에 850, 그 뒤로 손 놓음"
         />
+        <p className={hint}>
+          점수만 봐서는 모르는 것을 적어주세요. 약한 파트, 지난 응시 경험 등.
+        </p>
       </div>
 
       <div className="flex items-center gap-3">

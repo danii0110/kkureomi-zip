@@ -49,7 +49,7 @@ model Goal {
   scope      String?
   /// 보유 교재, 인강, 장비
   resources  String?
-  /// 수치로 안 드러나는 사정. "Part 7에서 늘 시간이 모자람"
+  /// 계획에 참고할 점. 점수만으로는 모르는 약점이나 지난 응시 경험
   experience String?
 
   createdAt DateTime @default(now()) @db.Timestamptz(3)
