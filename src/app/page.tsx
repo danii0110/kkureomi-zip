@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { getActiveGoal, getLatestCheckpoint } from "@/lib/db/goal";
 import { daysUntil, formatDday, toDateOnlyISO } from "@/lib/date";
@@ -88,6 +89,19 @@ async function GoalView() {
           </>
         )}
       </p>
+
+      <section className="mb-12">
+        <h2 className="mb-1 text-lg font-semibold">측정 기록</h2>
+        <p className="mb-4 text-sm text-neutral-500">
+          모의고사 결과를 영역별로 남기면 추이가 그려집니다.
+        </p>
+        <Link
+          href="/record"
+          className="inline-block rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium transition hover:border-neutral-900 dark:border-neutral-700 dark:hover:border-neutral-300"
+        >
+          기록 보기 및 입력
+        </Link>
+      </section>
 
       <section>
         <h2 className="mb-1 text-lg font-semibold">목표 설정</h2>

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getActiveGoal, updateGoalSettings } from "@/lib/db/goal";
+import { createCheckpoint, deleteCheckpoint } from "@/lib/db/checkpoint";
 
 export type SaveState = { error?: string; ok?: boolean };
 
@@ -55,4 +56,69 @@ export async function saveGoalSettings(
 
   revalidatePath("/");
   return { ok: true };
+}
+
+/* ───────────────── 측정 기록 ───────────────── */
+
+export async function addCheckpoint(
+  _prev: SaveState,
+  formData: FormData,
+): Promise<SaveState> {
+  const goal = await getActiveGoal();
+  if (!goal) return { error: "목표를 찾지 못했습니다." };
+
+  const rawDate = textOrNull(formData.get("takenAt"));
+  if (!rawDate || !/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+    return { error: "측정한 날짜를 입력하세요." };
+  }
+  const takenAt = new Date(`${rawDate}T00:00:00Z`);
+  if (Number.isNaN(takenAt.getTime())) {
+    return { error: "날짜가 올바르지 않습니다." };
+  }
+
+  const type = formData.get("type") === "REAL" ? "REAL" : "MOCK";
+
+  // 축별 점수. 하나도 안 넣었으면 기록할 게 없다
+  const values: { metricId: number; value: number }[] = [];
+  for (const m of goal.metrics) {
+    const raw = textOrNull(formData.get(`metric_${m.id}`));
+    if (raw === null) continue;
+
+    const n = Number(raw);
+    if (!Number.isInteger(n) || n < 0) {
+      return { error: `${m.name} 점수는 0 이상의 정수여야 합니다.` };
+    }
+    if (m.maxValue != null && n > m.maxValue) {
+      return { error: `${m.name} 점수가 만점(${m.maxValue})보다 큽니다.` };
+    }
+    values.push({ metricId: m.id, value: n });
+  }
+
+  if (values.length === 0) {
+    return { error: "점수를 하나 이상 입력하세요." };
+  }
+
+  await createCheckpoint({
+    goalId: goal.id,
+    type,
+    takenAt,
+    note: textOrNull(formData.get("note")),
+    values,
+  });
+
+  revalidatePath("/");
+  revalidatePath("/record");
+  return { ok: true };
+}
+
+export async function removeCheckpoint(formData: FormData): Promise<void> {
+  const goal = await getActiveGoal();
+  if (!goal) return;
+
+  const id = Number(formData.get("id"));
+  if (!Number.isInteger(id)) return;
+
+  await deleteCheckpoint(goal.id, id);
+  revalidatePath("/");
+  revalidatePath("/record");
 }

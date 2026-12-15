@@ -24,3 +24,26 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/*
+ * 차트 색. dataviz 기준 팔레트의 categorical 1, 2번(블루, 오렌지).
+ * 라이트/다크 양쪽에서 색각 이상(protan/tritan) 분리와 표면 대비 검사를 통과한 조합.
+ * 눈으로 고르지 말고 검증기를 돌려서 바꿀 것.
+ */
+.viz-root {
+  --surface-1: #fcfcfb;
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .viz-root {
+    --surface-1: #1a1a19;
+    --series-1: #3987e5;
+    --series-2: #d95926;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  --surface-1: #1a1a19;
+  --series-1: #3987e5;
+  --series-2: #d95926;
+}
