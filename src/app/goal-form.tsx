@@ -1,0 +1,127 @@
+"use client";
+
+import { useActionState } from "react";
+import { saveGoalSettings, type SaveState } from "./actions";
+
+type Props = {
+  defaults: {
+    targetDate: string;
+    targetValue: string;
+    scope: string;
+    resources: string;
+    experience: string;
+  };
+  maxValue: number | null;
+};
+
+const field =
+  "w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm " +
+  "outline-none transition focus:border-neutral-900 " +
+  "dark:border-neutral-700 dark:bg-neutral-900 dark:focus:border-neutral-300";
+
+const label = "mb-1.5 block text-sm font-medium";
+const hint = "mt-1 text-xs text-neutral-500 dark:text-neutral-400";
+
+export function GoalForm({ defaults, maxValue }: Props) {
+  const [state, action, pending] = useActionState<SaveState, FormData>(
+    saveGoalSettings,
+    {},
+  );
+
+  return (
+    <form action={action} className="space-y-5">
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div>
+          <label className={label} htmlFor="targetDate">
+            시험일
+          </label>
+          <input
+            className={field}
+            id="targetDate"
+            name="targetDate"
+            type="date"
+            defaultValue={defaults.targetDate}
+          />
+          <p className={hint}>아직 안 정했으면 비워둬도 됩니다.</p>
+        </div>
+
+        <div>
+          <label className={label} htmlFor="targetValue">
+            목표 점수
+          </label>
+          <input
+            className={field}
+            id="targetValue"
+            name="targetValue"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={maxValue ?? undefined}
+            defaultValue={defaults.targetValue}
+            placeholder={maxValue ? `0 ~ ${maxValue}` : ""}
+          />
+        </div>
+      </div>
+
+      <div>
+        <label className={label} htmlFor="scope">
+          공부 범위
+        </label>
+        <input
+          className={field}
+          id="scope"
+          name="scope"
+          defaultValue={defaults.scope}
+          placeholder="해커스 RC 1~10장, Part 5·6 집중"
+        />
+        <p className={hint}>계획을 짤 때 이 범위 안에서 할 일을 만듭니다.</p>
+      </div>
+
+      <div>
+        <label className={label} htmlFor="resources">
+          보유 교재
+        </label>
+        <input
+          className={field}
+          id="resources"
+          name="resources"
+          defaultValue={defaults.resources}
+          placeholder="해커스 RC, 인강 1개"
+        />
+      </div>
+
+      <div>
+        <label className={label} htmlFor="experience">
+          점수로 안 드러나는 사정
+        </label>
+        <textarea
+          className={field}
+          id="experience"
+          name="experience"
+          rows={3}
+          defaultValue={defaults.experience}
+          placeholder="Part 7에서 늘 시간이 모자람"
+        />
+      </div>
+
+      <div className="flex items-center gap-3">
+        <button
+          type="submit"
+          disabled={pending}
+          className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-neutral-700 disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-300"
+        >
+          {pending ? "저장 중" : "저장"}
+        </button>
+
+        {state.error && (
+          <span className="text-sm text-red-600 dark:text-red-400">
+            {state.error}
+          </span>
+        )}
+        {state.ok && !state.error && (
+          <span className="text-sm text-neutral-500">저장했습니다.</span>
+        )}
+      </div>
+    </form>
+  );
+}
